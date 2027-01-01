@@ -273,11 +273,14 @@ fn wait_until(what: &str, mut condition: impl FnMut() -> bool) {
 }
 
 /// A port whose alternatives are free as well. Each call returns another one.
+///
+/// All of them stay below 32768. Linux uses the ports above for outgoing connections, which could
+/// take one in the middle of a test.
 fn free_port() -> u16 {
     static NEXT: AtomicU16 = AtomicU16::new(0);
-    let spread = u16::try_from(std::process::id() % 2000).unwrap();
+    let spread = u16::try_from(std::process::id() % 1000).unwrap();
     loop {
-        let port = 20_000 + spread + NEXT.fetch_add(1, Ordering::Relaxed);
+        let port = 1_100 + spread + NEXT.fetch_add(1, Ordering::Relaxed);
         let is_free = [0, 10_000, 20_000, 30_000].iter().all(|offset| {
             TcpListener::bind(("127.0.0.1", port + offset)).is_ok()
                 && TcpListener::bind(("::1", port + offset)).is_ok()
@@ -467,7 +470,8 @@ fn a_crash_with_an_open_browser_connection_is_cleaned_up_at_the_next_start() {
 
 #[test]
 fn only_one_copy_runs() {
-    let world = World::new("");
+    // With the default range, this client would also forward the ports of the other tests.
+    let world = World::new(&only(free_port()));
     let _client = world.start_client();
     world.wait_for_list("Connected.");
     let second = world.command(&["run"]).output().unwrap();

@@ -16,24 +16,23 @@ Both sides run Linux on a 64-bit ARM or x86 processor, and the laptop needs Open
 
 You need a server that you can reach with `ssh <name>` without typing a password.
 
-1. Build both programs. This needs Rust from [rustup](https://rustup.rs), and no C compiler:
+1. **On the server**, download the agent:
 
    ```sh
-   ./build-static.sh
+   curl -fL -o autoport-agent \
+     "https://github.com/jhiven/autoport/releases/latest/download/autoport-agent-$(uname -m)"
+   install -D autoport-agent ~/.local/bin/autoport-agent
    ```
 
-   The programs are now in `dist`, for ARM (`aarch64`) and x86 (`x86_64`). `uname -m` shows which
-   one a machine needs. They are static, so they run on any Linux distribution.
-
-2. Copy the agent for the server's processor to `~/.local/bin/autoport-agent` there. For example:
+2. **On the laptop**, download the client:
 
    ```sh
-   ssh my-server mkdir -p .local/bin
-   scp dist/autoport-agent-x86_64 my-server:.local/bin/autoport-agent
+   curl -fL -o autoport \
+     "https://github.com/jhiven/autoport/releases/latest/download/autoport-$(uname -m)"
+   chmod +x autoport
    ```
 
-3. Copy `dist/autoport-x86_64` or `dist/autoport-aarch64` to the laptop as `autoport`. There, set the
-   name that you use with `ssh`, and try it:
+3. Set the name that you use with `ssh`, and try it:
 
    ```sh
    mkdir -p ~/.config/autoport
@@ -50,8 +49,12 @@ You need a server that you can reach with `ssh <name>` without typing a password
    ./autoport install
    ```
 
-   This copies the program to `~/.local/bin` and adds a systemd user service. To update, run
-   `install` again with the new version. `autoport uninstall` removes both.
+   This copies the program to `~/.local/bin` and adds a systemd user service. `autoport uninstall`
+   removes both.
+
+To update, download the new versions in the same way and run `./autoport install` again.
+
+The programs are static, so they run on any Linux distribution.
 
 ## Use
 
@@ -123,14 +126,18 @@ Logs of the background service: `journalctl --user -u autoport`
 |---|---|
 | The login is refused only in the background | The service cannot ask for a passphrase. Load the key in `ssh-agent`, and make the agent known to services with `systemctl --user import-environment SSH_AUTH_SOCK`. |
 | The identity of the server is unknown | Connect once with `ssh <name>` and check the fingerprint. |
-| The agent could not be started | Repeat step 2. The file must be executable, and built for the processor of the server. |
+| The agent could not be started | Repeat step 1. The file must be executable, and built for the processor of the server. |
 | The server sent some other text | A shell startup file on the server, such as `~/.bashrc`, prints something. Make it do so only in interactive shells. |
 | A port does not appear | Run `autoport-agent` on the server by hand. It prints every port it finds. |
 
 ## Development
 
+Install Rust with [rustup](https://rustup.rs). It fetches the right version by itself, and no C
+compiler is needed for the static programs.
+
 ```sh
-./check.sh   # formatting, lints, tests and documentation
+./check.sh         # formatting, lints, tests and documentation
+./build-static.sh  # both programs for ARM and x86, into dist/
 ```
 
 The tests need OpenSSH, including its server (`sshd`). They start their own and do not touch yours.
@@ -142,5 +149,10 @@ The tests need OpenSSH, including its server (`sshd`). They start their own and 
 - [`scenarios`](scenarios): the expected behaviour, as test data
 
 `main` always passes the checks. Work happens on branches and is merged through pull requests.
-Every pull request also builds both programs; download them from its CI run. Pushing a tag such as
-`v0.1.0` publishes them as a release.
+
+To publish a release, set the new `version` in `Cargo.toml`, merge it, and push a tag with the same
+number, such as `v0.1.0`. CI then builds and publishes the programs.
+
+## License
+
+[MIT](LICENSE)
