@@ -1,0 +1,8 @@
+/target
+# Never commit keys, signing files or personal settings.
+*.pem
+*.key
+*.jks
+*.keystore
+id_*
+.env

@@ -1,0 +1,6 @@
+# Rust ships both musl and a linker, so neither static build needs a C toolchain.
+[target.aarch64-unknown-linux-musl]
+linker = "rust-lld"
+
+[target.x86_64-unknown-linux-musl]
+linker = "rust-lld"
