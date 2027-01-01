@@ -470,7 +470,8 @@ fn a_crash_with_an_open_browser_connection_is_cleaned_up_at_the_next_start() {
 
 #[test]
 fn only_one_copy_runs() {
-    let world = World::new("");
+    // With the default range, this client would also forward the ports of the other tests.
+    let world = World::new(&only(free_port()));
     let _client = world.start_client();
     world.wait_for_list("Connected.");
     let second = world.command(&["run"]).output().unwrap();
