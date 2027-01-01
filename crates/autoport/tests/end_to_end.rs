@@ -604,3 +604,51 @@ fn starts_the_agent_from_the_path_in_the_settings() {
     let world = World::with_server_script("agent = '/opt/tools/agent'", script);
     assert_stops(&world, "the server sent \"/opt/tools/agent\"");
 }
+
+#[test]
+fn watch_opens_a_port_in_the_browser() {
+    let port = free_port();
+    let world = World::new(&only(port));
+    let _server = serve("127.0.0.1", port, "web");
+    let _client = world.start_client();
+    let address = format!("http://localhost:{}", port + 10_000);
+    world.wait_for_list(&address);
+
+    // Only records what it was asked to open.
+    let opened = world.path("opened");
+    world.write(
+        "bin/xdg-open",
+        &format!("#!/bin/sh\necho \"$1\" > '{}'\n", opened.display()),
+    );
+    let executable = fs::Permissions::from_mode(0o755);
+    fs::set_permissions(world.path("bin/xdg-open"), executable).unwrap();
+
+    // `script` provides the terminal.
+    let command = format!(
+        "stty cols 90 rows 20; '{}' watch",
+        env!("CARGO_BIN_EXE_autoport")
+    );
+    let environment = world.command(&[]);
+    let variables = environment
+        .get_envs()
+        .filter_map(|(name, value)| Some((name, value?)));
+    let mut terminal = Command::new("script")
+        .args(["-qec", &command, "/dev/null"])
+        .envs(variables)
+        .env("TERM", "xterm-256color")
+        .stdin(Stdio::piped())
+        .stdout(fs::File::create(world.path("screen")).unwrap())
+        .spawn()
+        .unwrap();
+    wait_until("the port is on the screen", || {
+        let screen = fs::read(world.path("screen")).unwrap();
+        String::from_utf8_lossy(&screen).contains(&address)
+    });
+    let keyboard = terminal.stdin.as_mut().unwrap();
+    keyboard.write_all(b"\r").unwrap();
+    wait_until("the browser opens", || {
+        fs::read_to_string(&opened).is_ok_and(|text| text.trim() == address)
+    });
+    terminal.stdin.as_mut().unwrap().write_all(b"q").unwrap();
+    assert!(Client(terminal).wait().success());
+}
