@@ -1,0 +1,17 @@
+{
+  "description": "A busy fixed port is reported and never replaced by another.",
+  "settings": {
+    "ports": {
+      "first": 1024,
+      "last": 32767
+    },
+    "skip": [],
+    "map": {
+      "3000": 4000
+    }
+  },
+  "steps": [
+    {"at_ms": 0, "do": {"type": "occupy", "local": [4000]}, "ports": {}, "reports": []},
+    {"at_ms": 10, "do": {"type": "lines", "lines": ["autoport 1", "open 3000 v4 node", "ready"]}, "ports": {}, "reports": [{"type": "fixed_port_busy", "server": 3000, "local": 4000}]}
+  ]
+}

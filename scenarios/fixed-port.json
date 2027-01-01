@@ -1,0 +1,16 @@
+{
+  "description": "A fixed port uses its chosen local port, without a report.",
+  "settings": {
+    "ports": {
+      "first": 1024,
+      "last": 32767
+    },
+    "skip": [],
+    "map": {
+      "3000": 4000
+    }
+  },
+  "steps": [
+    {"at_ms": 0, "do": {"type": "lines", "lines": ["autoport 1", "open 3000 v4 node", "ready"]}, "ports": {"3000": {"local": 4000, "address": "v4", "program": "node"}}, "reports": []}
+  ]
+}

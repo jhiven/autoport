@@ -1,0 +1,14 @@
+{
+  "description": "An agent older than the client stops it.",
+  "settings": {
+    "ports": {
+      "first": 1024,
+      "last": 32767
+    },
+    "skip": [],
+    "map": {}
+  },
+  "steps": [
+    {"at_ms": 0, "do": {"type": "lines", "lines": ["autoport 0", "open 5173 v4 node", "ready"]}, "ports": {}, "reports": [{"type": "stop", "reason": "agent_too_old"}]}
+  ]
+}

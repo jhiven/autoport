@@ -1,0 +1,14 @@
+{
+  "description": "An unsupported version stops the client and names the part to update.",
+  "settings": {
+    "ports": {
+      "first": 1024,
+      "last": 32767
+    },
+    "skip": [],
+    "map": {}
+  },
+  "steps": [
+    {"at_ms": 0, "do": {"type": "lines", "lines": ["autoport 2", "open 5173 v4 node", "ready"]}, "ports": {}, "reports": [{"type": "stop", "reason": "client_too_old"}]}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "description": "A moved port and a real server port with the same number do not collide.",
+  "settings": {
+    "ports": {
+      "first": 1024,
+      "last": 32767
+    },
+    "skip": [],
+    "map": {}
+  },
+  "steps": [
+    {"at_ms": 0, "do": {"type": "occupy", "local": [8080]}, "ports": {}, "reports": []},
+    {"at_ms": 10, "do": {"type": "lines", "lines": ["autoport 1", "open 8080 v4 node", "ready"]}, "ports": {"8080": {"local": 18080, "address": "v4", "program": "node"}}, "reports": [{"type": "moved", "server": 8080, "local": 18080}]},
+    {"at_ms": 1000, "do": {"type": "lines", "lines": ["open 18080 v4 node"]}, "ports": {"8080": {"local": 18080, "address": "v4", "program": "node"}, "18080": {"local": 28080, "address": "v4", "program": "node"}}, "reports": [{"type": "moved", "server": 18080, "local": 28080}]}
+  ]
+}

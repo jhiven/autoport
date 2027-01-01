@@ -1,0 +1,18 @@
+{
+  "description": "Skipped ports are ignored, also when they close.",
+  "settings": {
+    "ports": {
+      "first": 1024,
+      "last": 32767
+    },
+    "skip": [
+      5432
+    ],
+    "map": {}
+  },
+  "steps": [
+    {"at_ms": 0, "do": {"type": "lines", "lines": ["autoport 1", "open 5432 v4 postgres", "open 5173 v4 node", "ready"]}, "ports": {"5173": {"local": 5173, "address": "v4", "program": "node"}}, "reports": []},
+    {"at_ms": 1000, "do": {"type": "lines", "lines": ["close 5432"]}, "ports": {"5173": {"local": 5173, "address": "v4", "program": "node"}}, "reports": []},
+    {"at_ms": 5000, "do": {"type": "wait"}, "ports": {"5173": {"local": 5173, "address": "v4", "program": "node"}}, "reports": []}
+  ]
+}

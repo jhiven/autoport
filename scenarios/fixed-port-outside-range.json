@@ -1,0 +1,16 @@
+{
+  "description": "A fixed port is forwarded even if it is outside the range.",
+  "settings": {
+    "ports": {
+      "first": 1024,
+      "last": 32767
+    },
+    "skip": [],
+    "map": {
+      "40000": 4000
+    }
+  },
+  "steps": [
+    {"at_ms": 0, "do": {"type": "lines", "lines": ["autoport 1", "open 40000 v4 node", "ready"]}, "ports": {"40000": {"local": 4000, "address": "v4", "program": "node"}}, "reports": []}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "description": "A local port reserved for a fixed port is not given to another server port.",
+  "settings": {
+    "ports": {
+      "first": 1024,
+      "last": 32767
+    },
+    "skip": [],
+    "map": {
+      "3000": 4000
+    }
+  },
+  "steps": [
+    {"at_ms": 0, "do": {"type": "lines", "lines": ["autoport 1", "open 4000 v4 node", "ready"]}, "ports": {"4000": {"local": 14000, "address": "v4", "program": "node"}}, "reports": [{"type": "moved", "server": 4000, "local": 14000}]},
+    {"at_ms": 1000, "do": {"type": "lines", "lines": ["open 3000 v4 node"]}, "ports": {"3000": {"local": 4000, "address": "v4", "program": "node"}, "4000": {"local": 14000, "address": "v4", "program": "node"}}, "reports": []}
+  ]
+}

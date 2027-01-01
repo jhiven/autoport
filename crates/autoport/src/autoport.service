@@ -1,0 +1,14 @@
+[Unit]
+Description=Forward remote development ports to localhost
+# Never give up restarting.
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=%h/.local/bin/autoport run --background
+Restart=on-failure
+RestartSec=5
+# The problem needs the owner: a wrong setting, a missing agent or a refused login.
+RestartPreventExitStatus=78
+
+[Install]
+WantedBy=default.target
