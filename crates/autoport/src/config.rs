@@ -51,11 +51,26 @@ impl Host {
         if !valid {
             return Err(InvalidConfig::Host(name));
         }
-        // This name opens a shell in a container with a fixed command, so the agent cannot start.
-        if name == "oracle-tw" {
-            return Err(InvalidConfig::HostRunsFixedCommand(name));
-        }
         Ok(Self(name))
+    }
+}
+
+/// The path of the agent on the server, absolute or relative to the home folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct AgentPath(String);
+
+impl AgentPath {
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// The shell on the server reads this path, so only characters without a meaning are allowed.
+    pub(crate) fn parse(path: String) -> Result<Self, InvalidConfig> {
+        let allowed = |c: char| c.is_ascii_alphanumeric() || "/._+-".contains(c);
+        if path.is_empty() || path.starts_with('-') || !path.chars().all(allowed) {
+            return Err(InvalidConfig::AgentPath(path));
+        }
+        Ok(Self(path))
     }
 }
 
@@ -87,6 +102,7 @@ impl Rules {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Config {
     pub(crate) host: Host,
+    pub(crate) agent: AgentPath,
     pub(crate) rules: Rules,
 }
 
@@ -94,7 +110,8 @@ pub(crate) struct Config {
 #[derive(Debug, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct RawConfig {
-    pub(crate) host: String,
+    pub(crate) host: Option<String>,
+    pub(crate) agent: String,
     pub(crate) ports: String,
     pub(crate) skip: Vec<u16>,
     pub(crate) map: BTreeMap<String, u16>,
@@ -103,7 +120,8 @@ pub(crate) struct RawConfig {
 impl Default for RawConfig {
     fn default() -> Self {
         Self {
-            host: "oracle-dev".to_owned(),
+            host: None,
+            agent: ".local/bin/autoport-agent".to_owned(),
             ports: "1024-32767".to_owned(),
             skip: Vec::new(),
             map: BTreeMap::new(),
@@ -113,6 +131,11 @@ impl Default for RawConfig {
 
 #[derive(Debug, Error)]
 pub(crate) enum ConfigError {
+    #[error(
+        "no server is set. Write the name you use with ssh into {path}, for example: \
+         host = \"my-server\""
+    )]
+    NoHost { path: PathBuf },
     #[error("could not read the settings file {path}")]
     Read {
         path: PathBuf,
@@ -135,10 +158,15 @@ pub(crate) enum ConfigError {
 
 #[derive(Debug, PartialEq, Eq, Error)]
 pub(crate) enum InvalidConfig {
+    #[error("host is missing")]
+    NoHost,
     #[error("host {0:?} is not a name that ssh accepts")]
     Host(String),
-    #[error("host {0:?} runs a fixed command, so the agent cannot start there. Use oracle-dev")]
-    HostRunsFixedCommand(String),
+    #[error(
+        "agent {0:?} is not a plain path. Use letters, digits and / . _ + - only, and start at / \
+         or in the home folder"
+    )]
+    AgentPath(String),
     #[error("ports {0:?} is not a range such as \"1024-32767\"")]
     Range(String),
     #[error("{0} is not a port number from 1 to 65535")]
@@ -152,7 +180,7 @@ pub(crate) enum InvalidConfig {
 }
 
 impl Config {
-    /// Reads the settings. Without a file, the defaults apply.
+    /// Reads the settings. Only `host` is required.
     pub(crate) fn load(path: &Path) -> Result<Self, ConfigError> {
         let text = match fs::read_to_string(path) {
             Ok(text) => text,
@@ -168,9 +196,10 @@ impl Config {
             path: path.to_owned(),
             source: Box::new(source),
         })?;
-        raw.try_into().map_err(|source| ConfigError::Invalid {
-            path: path.to_owned(),
-            source,
+        let path = path.to_owned();
+        raw.try_into().map_err(|source| match source {
+            InvalidConfig::NoHost => ConfigError::NoHost { path },
+            source => ConfigError::Invalid { path, source },
         })
     }
 }
@@ -201,7 +230,8 @@ impl TryFrom<RawConfig> for Config {
             fixed.insert(server, local);
         }
         Ok(Self {
-            host: Host::parse(raw.host)?,
+            host: Host::parse(raw.host.ok_or(InvalidConfig::NoHost)?)?,
+            agent: AgentPath::parse(raw.agent)?,
             rules: Rules { range, skip, fixed },
         })
     }
@@ -226,20 +256,23 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_file_means_defaults() {
-        let config = Config::load(Path::new("/nonexistent/config.toml")).unwrap();
-        assert_eq!(config.host.as_str(), "oracle-dev");
+    fn only_the_host_is_required() {
+        let config = parse("host = 'box'").unwrap();
         let wanted = [1023, 1024, 32767, 32768].map(|port| config.rules.wants(server(port)));
         assert_eq!(wanted, [false, true, true, false]);
+
+        let error = Config::load(Path::new("/nonexistent/config.toml")).unwrap_err();
+        assert!(matches!(error, ConfigError::NoHost { .. }));
     }
 
     #[test]
     fn reads_every_setting() {
         let config = parse(
-            "host = 'box'\nports = '3000 - 4000'\nskip = [3306]\n[map]\n3000 = 5000\n80 = 8080\n",
+            "host = 'box'\nagent = '/opt/agent'\nports = '3000 - 4000'\nskip = [3306]\n[map]\n3000 = 5000\n80 = 8080\n",
         )
         .unwrap();
         assert_eq!(config.host.as_str(), "box");
+        assert_eq!(config.agent.as_str(), "/opt/agent");
         let wanted = [3306, 3307, 80, 81].map(|port| config.rules.wants(server(port)));
         assert_eq!(wanted, [false, true, true, false]);
         assert_eq!(config.rules.fixed(server(3000)), LocalPort::new(5000));
@@ -256,10 +289,8 @@ mod tests {
                 E::Host("-oProxyCommand=x".into()),
             ),
             ("host = 'a b'", E::Host("a b".into())),
-            (
-                "host = 'oracle-tw'",
-                E::HostRunsFixedCommand("oracle-tw".into()),
-            ),
+            ("agent = 'x; reboot'", E::AgentPath("x; reboot".into())),
+            ("agent = '~/agent'", E::AgentPath("~/agent".into())),
             ("ports = '3000'", E::Range("3000".into())),
             ("ports = '4000-3000'", E::Range("4000-3000".into())),
             ("ports = '0-3000'", E::Range("0-3000".into())),
@@ -276,7 +307,12 @@ mod tests {
             ),
         ];
         for (text, error) in cases {
-            assert_eq!(parse(text), Err(error), "{text}");
+            let host = if text.starts_with("host") {
+                ""
+            } else {
+                "host = 'box'\n"
+            };
+            assert_eq!(parse(&format!("{host}{text}")), Err(error), "{text}");
         }
     }
 

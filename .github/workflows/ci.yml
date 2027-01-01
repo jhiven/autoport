@@ -15,7 +15,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The agent runs on ARM and the client on x86, so everything is tested on both.
   test:
     strategy:
       fail-fast: false
@@ -38,11 +37,7 @@ jobs:
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - run: ./build-static.sh
-      - name: Collect the programs
-        run: |
-          install -D target/aarch64-unknown-linux-musl/release/autoport-agent dist/autoport-agent-linux-arm64
-          install -D target/x86_64-unknown-linux-musl/release/autoport dist/autoport-linux-x86_64
-          dist/autoport-linux-x86_64 --version
+      - run: dist/autoport-x86_64 --version
       - uses: actions/upload-artifact@v7
         with:
           name: programs

@@ -18,12 +18,10 @@ use autoport_proto::{AgentStream, Event, Line, LineReader, Loopback, StreamError
 use thiserror::Error;
 
 use crate::{
-    config::{Host, LocalPort},
+    config::{AgentPath, Host, LocalPort},
     planner::{Forward, OpenError, Tunnel},
 };
 
-/// Where the agent is installed, relative to the home folder on the server.
-const AGENT: &str = ".local/bin/autoport-agent";
 /// Control commands only talk to a local process.
 const CONTROL_TIMEOUT: Duration = Duration::from_secs(5);
 /// How long `ssh` may take to end by itself after the agent is gone. It waits for open browser
@@ -46,10 +44,10 @@ pub(crate) enum Message {
 #[derive(Debug, Error)]
 pub(crate) enum OwnerError {
     #[error(
-        "the agent is not installed on the server. Copy autoport-agent to ~/.local/bin there \
-         and make it executable. The server said: {0}"
+        "the agent could not be started on the server as {path}. Copy autoport-agent there and make \
+         it executable, or set its path with \"agent\" in the settings. The server said: {message}"
     )]
-    AgentMissing(String),
+    AgentMissing { path: String, message: String },
     #[error(
         "the server refused the login. Check that \"ssh\" works without a password, and that a \
          key with a passphrase is loaded in ssh-agent. ssh said: {0}"
@@ -73,11 +71,17 @@ pub(crate) struct Connection {
     messages: Receiver<Message>,
     errors: Option<JoinHandle<Vec<String>>>,
     control: Control,
+    agent: AgentPath,
 }
 
 impl Connection {
     /// Starts to connect. If `interactive`, `ssh` may ask questions on the terminal.
-    pub(crate) fn start(host: &Host, socket: &Path, interactive: bool) -> io::Result<Self> {
+    pub(crate) fn start(
+        host: &Host,
+        agent: &AgentPath,
+        socket: &Path,
+        interactive: bool,
+    ) -> io::Result<Self> {
         let control = Control {
             socket: socket.to_owned(),
         };
@@ -105,7 +109,7 @@ impl Connection {
             &["-o", "StrictHostKeyChecking=yes", "-o", "BatchMode=yes"]
         });
         let mut process = command
-            .args(["--", host.as_str(), AGENT])
+            .args(["--", host.as_str(), agent.as_str()])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -125,6 +129,7 @@ impl Connection {
             messages,
             errors,
             control,
+            agent: agent.clone(),
         })
     }
 
@@ -158,7 +163,7 @@ impl Connection {
             .take()
             .and_then(|errors| errors.join().ok())
             .unwrap_or_default();
-        explain_end(status, &lines)
+        explain_end(status, &lines, &self.agent)
     }
 
     fn stop(&mut self) {
@@ -235,13 +240,22 @@ fn printable(bytes: &[u8]) -> String {
 
 /// OpenSSH uses exit code 255 for every problem of its own, so its messages have to tell them
 /// apart. An unknown message counts as a network problem and is shown.
-fn explain_end(status: Option<ExitStatus>, lines: &[String]) -> Result<String, OwnerError> {
+fn explain_end(
+    status: Option<ExitStatus>,
+    lines: &[String],
+    agent: &AgentPath,
+) -> Result<String, OwnerError> {
     let last = lines.last().cloned().unwrap_or_default();
     let find = |text: &str| lines.iter().find(|line| line.contains(text)).cloned();
 
     match status.and_then(|status| status.code()) {
         // The shell on the server could not find or start the agent.
-        Some(126 | 127) => return Err(OwnerError::AgentMissing(last)),
+        Some(126 | 127) => {
+            return Err(OwnerError::AgentMissing {
+                path: agent.as_str().to_owned(),
+                message: last,
+            });
+        }
         Some(255) => {
             if let Some(line) = find("IDENTIFICATION HAS CHANGED")
                 .or_else(|| find("Host key verification failed"))
@@ -416,12 +430,17 @@ mod tests {
 
     #[test]
     fn tells_problems_for_the_owner_from_network_problems() {
+        let agent = AgentPath::parse("agent".to_owned()).unwrap();
         let end = |code: i32, line: &str| {
-            explain_end(Some(ExitStatus::from_raw(code << 8)), &[line.to_owned()])
+            explain_end(
+                Some(ExitStatus::from_raw(code << 8)),
+                &[line.to_owned()],
+                &agent,
+            )
         };
         assert!(matches!(
             end(127, "bash: autoport-agent: not found"),
-            Err(OwnerError::AgentMissing(_))
+            Err(OwnerError::AgentMissing { .. })
         ));
         assert!(matches!(
             end(255, "dev@box: Permission denied (publickey)."),
@@ -435,7 +454,10 @@ mod tests {
             end(255, "connect to host box port 22: No route to host").unwrap(),
             "The connection ended: connect to host box port 22: No route to host"
         );
-        assert_eq!(explain_end(None, &[]).unwrap(), "The connection ended");
+        assert_eq!(
+            explain_end(None, &[], &agent).unwrap(),
+            "The connection ended"
+        );
     }
 
     #[test]

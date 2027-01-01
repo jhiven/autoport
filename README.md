@@ -10,7 +10,7 @@ behave as in local development.
 - **`autoport`** runs on your laptop. It starts the agent over SSH and forwards those ports.
 
 There is no service to install on the server, no extra open port, and no root access needed.
-Both sides run Linux, and the laptop needs OpenSSH.
+Both sides run Linux on a 64-bit ARM or x86 processor, and the laptop needs OpenSSH.
 
 ## Install
 
@@ -22,18 +22,22 @@ You need a server that you can reach with `ssh <name>` without typing a password
    ./build-static.sh
    ```
 
-   The agent is built for ARM64 and the client for x86_64. For other machines, change the targets
-   in that script and in `rust-toolchain.toml`.
+   The programs are now in `dist`, for ARM (`aarch64`) and x86 (`x86_64`). `uname -m` shows which
+   one a machine needs. They are static, so they run on any Linux distribution.
 
-2. On the server, put the agent in `~/.local/bin`:
+2. Copy the agent for the server's processor to `~/.local/bin/autoport-agent` there. For example:
 
    ```sh
-   install -D target/aarch64-unknown-linux-musl/release/autoport-agent ~/.local/bin/autoport-agent
+   ssh my-server mkdir -p .local/bin
+   scp dist/autoport-agent-x86_64 my-server:.local/bin/autoport-agent
    ```
 
-3. Copy `target/x86_64-unknown-linux-musl/release/autoport` to the laptop, and try it there:
+3. Copy `dist/autoport-x86_64` or `dist/autoport-aarch64` to the laptop as `autoport`. There, set the
+   name that you use with `ssh`, and try it:
 
    ```sh
+   mkdir -p ~/.config/autoport
+   echo 'host = "my-server"' > ~/.config/autoport/config.toml
    ./autoport run
    ```
 
@@ -64,11 +68,12 @@ If another program on the laptop already uses a port, autoport adds 10000 to the
 
 ## Settings
 
-Settings are optional. They live in `~/.config/autoport/config.toml` on the laptop, and apply after
-a restart (`systemctl --user restart autoport`).
+Settings live in `~/.config/autoport/config.toml` on the laptop, and apply after a restart
+(`systemctl --user restart autoport`).
 
 ```toml
-host = "oracle-dev"     # the name you use with ssh
+host = "my-server"      # required: the name you use with ssh
+agent = ".local/bin/autoport-agent"   # where it is on the server
 ports = "1024-32767"    # higher ports are mostly random and short-lived
 skip = [5432, 6379]     # never forward these
 
@@ -76,7 +81,11 @@ skip = [5432, 6379]     # never forward these
 3000 = 4000             # server port 3000 opens as localhost:4000
 ```
 
-The values for `host` and `ports` are the defaults.
+Only `host` is required. The values for `agent` and `ports` are the defaults, and nothing is skipped
+or mapped by default.
+
+Everything else about the connection, such as the address, user, key or a jump host, comes from your
+own `~/.ssh/config`.
 
 ## Good to know
 
@@ -97,9 +106,9 @@ Logs of the background service: `journalctl --user -u autoport`
 |---|---|
 | The login is refused only in the background | The service cannot ask for a passphrase. Load the key in `ssh-agent`, and make the agent known to services with `systemctl --user import-environment SSH_AUTH_SOCK`. |
 | The identity of the server is unknown | Connect once with `ssh <name>` and check the fingerprint. |
-| The agent is not installed | Repeat step 2. The file must be executable. |
+| The agent could not be started | Repeat step 2. The file must be executable, and built for the processor of the server. |
 | The server sent some other text | A shell startup file on the server, such as `~/.bashrc`, prints something. Make it do so only in interactive shells. |
-| A port does not appear | Run `~/.local/bin/autoport-agent` on the server. It prints every port it finds. |
+| A port does not appear | Run `autoport-agent` on the server by hand. It prints every port it finds. |
 
 ## Development
 

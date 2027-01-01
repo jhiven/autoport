@@ -122,10 +122,11 @@ struct Runner {
 impl Runner {
     fn new(settings: Settings) -> Self {
         let raw = RawConfig {
+            host: Some("server".to_owned()),
             ports: format!("{}-{}", settings.ports.first, settings.ports.last),
             skip: settings.skip,
             map: settings.map,
-            ..RawConfig::default()
+            agent: RawConfig::default().agent,
         };
         let config: Config = raw.try_into().unwrap();
         Self {

@@ -12,7 +12,7 @@ use std::{
 use thiserror::Error;
 
 use crate::{
-    config::{Config, Host},
+    config::Config,
     describe, notify,
     paths::Paths,
     planner::{Planner, Report},
@@ -58,7 +58,7 @@ pub(crate) fn run(config: &Config, paths: &Paths, mode: Mode) -> Result<(), Clie
     ssh::close_leftover(&paths.control_socket());
 
     let mut client = Client {
-        host: &config.host,
+        config,
         paths,
         mode,
         planner: Planner::new(config.rules.clone()),
@@ -96,7 +96,7 @@ fn lock(paths: &Paths) -> Result<File, ClientError> {
 }
 
 struct Client<'a> {
-    host: &'a Host,
+    config: &'a Config,
     paths: &'a Paths,
     mode: Mode,
     planner: Planner,
@@ -108,12 +108,17 @@ impl Client<'_> {
     /// Connects and forwards ports until the connection ends. Returns why it ended.
     fn connect_once(&mut self) -> Result<String, ClientError> {
         if self.shown.is_none() {
-            eprintln!("Connecting to {}", self.host.as_str());
+            eprintln!("Connecting to {}", self.config.host.as_str());
             self.show(Connection::Connecting);
         }
         let interactive = self.mode == Mode::Foreground;
-        let mut ssh = ssh::Connection::start(self.host, &self.paths.control_socket(), interactive)
-            .map_err(ClientError::StartSsh)?;
+        let mut ssh = ssh::Connection::start(
+            &self.config.host,
+            &self.config.agent,
+            &self.paths.control_socket(),
+            interactive,
+        )
+        .map_err(ClientError::StartSsh)?;
 
         let answer_by = (!interactive).then(|| Instant::now() + ANSWER_TIMEOUT);
         let mut connected = false;
