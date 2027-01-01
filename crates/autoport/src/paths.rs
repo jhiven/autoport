@@ -32,6 +32,15 @@ impl Paths {
         })
     }
 
+    #[cfg(test)]
+    pub(crate) fn in_folder(folder: &Path) -> Self {
+        Self {
+            home: folder.to_owned(),
+            config: folder.join("config"),
+            runtime: folder.join("run"),
+        }
+    }
+
     pub(crate) fn config_file(&self) -> PathBuf {
         self.config.join("autoport/config.toml")
     }

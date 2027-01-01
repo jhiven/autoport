@@ -149,6 +149,17 @@ impl World {
         Client(process)
     }
 
+    /// Starts a client and waits until its own log says that it is connected. At the very start,
+    /// the list may still come from an earlier client.
+    fn restart_client(&self) -> Client {
+        let client = self.start_client();
+        wait_until("the new client connects", || {
+            let log = fs::read_to_string(self.path("client.log")).unwrap();
+            log.contains("Connected")
+        });
+        client
+    }
+
     /// Runs a client that is expected to stop by itself.
     fn run_client(&self) -> Output {
         let client = self.start_client();
@@ -433,7 +444,7 @@ fn a_crash_leaves_nothing_behind() {
         world.processes("ssh -F").is_empty() && world.agents().is_empty()
     });
 
-    let _client = world.start_client();
+    let _client = world.restart_client();
     world.wait_for_list(&address);
     assert_forwarded(port + 10_000, "web");
 }
@@ -450,7 +461,7 @@ fn a_crash_with_an_open_browser_connection_is_cleaned_up_at_the_next_start() {
     client.kill();
 
     // The same address is only free if the old ssh is gone.
-    let _client = world.start_client();
+    let _client = world.restart_client();
     world.wait_for_list(&address);
 }
 

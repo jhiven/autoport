@@ -24,6 +24,10 @@ use crate::{
 /// may still be typing a passphrase.
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// `autoport list` holds the lock for an instant to see if a client runs. That must not look like
+/// another client.
+const LOCK_TIMEOUT: Duration = Duration::from_millis(500);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Mode {
     Foreground,
@@ -50,6 +54,7 @@ pub(crate) enum ClientError {
 pub(crate) fn run(config: &Config, paths: &Paths, mode: Mode) -> Result<(), ClientError> {
     // Unlocked by the system when this process ends, however it ends.
     let _lock = lock(paths)?;
+    status::clear(paths);
     ssh::close_leftover(&paths.control_socket());
 
     let mut client = Client {
@@ -77,10 +82,16 @@ fn lock(paths: &Paths) -> Result<File, ClientError> {
             path: path.clone(),
             source,
         })?;
-    match file.try_lock() {
-        Ok(()) => Ok(file),
-        Err(TryLockError::WouldBlock) => Err(ClientError::AlreadyRunning),
-        Err(TryLockError::Error(source)) => Err(ClientError::Runtime { path, source }),
+    let give_up_at = Instant::now() + LOCK_TIMEOUT;
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(file),
+            Err(TryLockError::WouldBlock) if Instant::now() < give_up_at => {
+                thread::sleep(Duration::from_millis(20));
+            }
+            Err(TryLockError::WouldBlock) => return Err(ClientError::AlreadyRunning),
+            Err(TryLockError::Error(source)) => return Err(ClientError::Runtime { path, source }),
+        }
     }
 }
 
@@ -182,5 +193,26 @@ fn explain(report: &Report) -> String {
             format!("Port {server} is not forwarded: {reason}")
         }
         Report::Malformed(error) => format!("Ignored an invalid message from the agent: {error}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_short_look_at_the_lock_is_not_another_client() {
+        let folder = tempfile::TempDir::new().unwrap();
+        let paths = Paths::in_folder(folder.path());
+        paths.create_runtime().unwrap();
+        let reader = File::create(paths.lock_file()).unwrap();
+        reader.lock_shared().unwrap();
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(50));
+            drop(reader);
+        });
+
+        let _client = lock(&paths).unwrap();
+        assert!(matches!(lock(&paths), Err(ClientError::AlreadyRunning)));
     }
 }

@@ -73,7 +73,10 @@ impl fmt::Display for Status {
             Connection::Lost(reason) => writeln!(f, "Not connected: {reason}")?,
         }
         if self.ports.is_empty() {
-            return writeln!(f, "No ports are open on the server.");
+            return match self.connection {
+                Connection::Connected => writeln!(f, "No ports are open on the server."),
+                Connection::Connecting | Connection::Lost(_) => Ok(()),
+            };
         }
         writeln!(f, "{:<8} {:<20} ADDRESS", "PORT", "PROGRAM")?;
         for port in &self.ports {
@@ -93,6 +96,12 @@ pub(crate) fn write(paths: &Paths, status: &Status) -> io::Result<()> {
     fs::rename(temporary, path)
 }
 
+/// Removes what an earlier client left behind, so that it is not taken for current.
+pub(crate) fn clear(paths: &Paths) {
+    // Usually there is nothing to remove.
+    let _ = fs::remove_file(paths.status_file());
+}
+
 /// Reads the status of the running client, or `None` if it does not run.
 pub(crate) fn read(paths: &Paths) -> Result<Option<Status>, StatusError> {
     let path = paths.lock_file();
@@ -108,15 +117,42 @@ pub(crate) fn read(paths: &Paths) -> Result<Option<Status>, StatusError> {
         Err(TryLockError::Error(source)) => return Err(StatusError { path, source }),
     }
     let path = paths.status_file();
-    fs::read(&path)
-        .and_then(|bytes| Ok(serde_json::from_slice(&bytes)?))
-        .map(Some)
-        .map_err(|source| StatusError { path, source })
+    match fs::read(&path).and_then(|bytes| Ok(serde_json::from_slice(&bytes)?)) {
+        Ok(status) => Ok(Some(status)),
+        // The client has only just started.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Some(Status {
+            connection: Connection::Connecting,
+            ports: Vec::new(),
+        })),
+        Err(source) => Err(StatusError { path, source }),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_ports_are_not_shown_after_a_restart() {
+        let folder = tempfile::TempDir::new().unwrap();
+        let paths = Paths::in_folder(folder.path());
+        paths.create_runtime().unwrap();
+        let old = Status {
+            connection: Connection::Connected,
+            ports: Vec::new(),
+        };
+        write(&paths, &old).unwrap();
+        assert_eq!(read(&paths).unwrap(), None);
+
+        let lock = File::create(paths.lock_file()).unwrap();
+        lock.try_lock().unwrap();
+        assert_eq!(read(&paths).unwrap(), Some(old));
+        clear(&paths);
+        assert_eq!(
+            read(&paths).unwrap().unwrap().to_string(),
+            "Connecting...\n"
+        );
+    }
 
     #[test]
     fn shows_ports_as_a_table() {
