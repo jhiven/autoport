@@ -486,7 +486,10 @@ fn assert_stops(world: &World, expected: &str) {
 #[test]
 fn stops_if_the_agent_is_missing() {
     let world = World::with_server_script("", "/nonexistent/autoport-agent");
-    assert_stops(&world, "the agent is not installed");
+    assert_stops(
+        &world,
+        "the agent could not be started on the server as .local/bin/autoport-agent",
+    );
 }
 
 #[test]
@@ -585,4 +588,19 @@ fn installs_and_uninstalls_the_service() {
     let asked = fs::read_to_string(&calls).unwrap();
     assert!(asked.contains("--user disable --now autoport.service\n"));
     assert!(world.command(&["uninstall"]).status().unwrap().success());
+}
+
+#[test]
+fn says_how_to_set_the_server() {
+    let world = World::new("");
+    fs::remove_file(world.path("config/autoport/config.toml")).unwrap();
+    assert_stops(&world, "host = \"my-server\"");
+}
+
+#[test]
+fn starts_the_agent_from_the_path_in_the_settings() {
+    // Sends back the command that the client asked for.
+    let script = "echo \"$SSH_ORIGINAL_COMMAND\"";
+    let world = World::with_server_script("agent = '/opt/tools/agent'", script);
+    assert_stops(&world, "the server sent \"/opt/tools/agent\"");
 }
