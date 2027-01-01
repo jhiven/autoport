@@ -8,6 +8,7 @@ mod planner;
 mod service;
 mod ssh;
 mod status;
+mod watch;
 
 use std::process::ExitCode;
 
@@ -33,6 +34,8 @@ enum Command {
     },
     /// Show the forwarded ports
     List,
+    /// Show the forwarded ports live, and open them by click or with Enter
+    Watch,
     /// Run in the background, now and at every login
     Install,
     /// Stop running in the background
@@ -75,10 +78,11 @@ fn execute(command: &Command) -> Result<ExitCode, Box<dyn std::error::Error>> {
             };
             print!("{status}");
         }
+        Command::Watch => watch::run(&paths)?,
         Command::Install => {
             Config::load(&paths.config_file())?;
             service::install(&paths)?;
-            println!("autoport now runs in the background. See its ports with: autoport list");
+            println!("autoport now runs in the background. See its ports with: autoport watch");
         }
         Command::Uninstall => {
             service::uninstall(&paths)?;

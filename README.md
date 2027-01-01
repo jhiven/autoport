@@ -55,6 +55,12 @@ You need a server that you can reach with `ssh <name>` without typing a password
 
 ## Use
 
+`autoport watch` shows the ports live. Click an address to open it in your browser, or select it with
+the arrow keys and press Enter. Clicking also works inside tmux. To select text with the mouse, hold
+Shift.
+
+`autoport list` prints them once:
+
 ```console
 $ autoport list
 Connected.

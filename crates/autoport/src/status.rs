@@ -29,9 +29,15 @@ pub(crate) enum Connection {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Port {
-    server: u16,
-    local: u16,
-    program: Option<String>,
+    pub(crate) server: u16,
+    pub(crate) local: u16,
+    pub(crate) program: Option<String>,
+}
+
+impl Port {
+    pub(crate) fn url(&self) -> String {
+        format!("http://localhost:{}", self.local)
+    }
 }
 
 #[derive(Debug, Error)]
@@ -54,7 +60,7 @@ impl From<&Assigned> for Port {
 
 impl fmt::Display for Port {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "http://localhost:{}", self.local)?;
+        f.write_str(&self.url())?;
         if self.local != self.server {
             write!(f, " (server port {})", self.server)?;
         }
@@ -81,8 +87,7 @@ impl fmt::Display for Status {
         writeln!(f, "{:<8} {:<20} ADDRESS", "PORT", "PROGRAM")?;
         for port in &self.ports {
             let program = port.program.as_deref().unwrap_or("-");
-            let address = format!("http://localhost:{}", port.local);
-            writeln!(f, "{:<8} {program:<20} {address}", port.server)?;
+            writeln!(f, "{:<8} {program:<20} {}", port.server, port.url())?;
         }
         Ok(())
     }
