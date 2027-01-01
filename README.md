@@ -19,10 +19,9 @@ You need a server that you can reach with `ssh <name>` without typing a password
 1. **On the server**, download the agent:
 
    ```sh
-   mkdir -p ~/.local/bin
-   curl -fL -o ~/.local/bin/autoport-agent \
+   curl -fL -o autoport-agent \
      "https://github.com/jhiven/autoport/releases/latest/download/autoport-agent-$(uname -m)"
-   chmod +x ~/.local/bin/autoport-agent
+   install -D autoport-agent ~/.local/bin/autoport-agent
    ```
 
 2. **On the laptop**, download the client:
@@ -153,3 +152,7 @@ The tests need OpenSSH, including its server (`sshd`). They start their own and 
 
 To publish a release, set the new `version` in `Cargo.toml`, merge it, and push a tag with the same
 number, such as `v0.1.0`. CI then builds and publishes the programs.
+
+## License
+
+[MIT](LICENSE)
