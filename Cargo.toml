@@ -9,6 +9,8 @@ rust-version = "1.101"
 publish = false
 
 [workspace.dependencies]
+autoport-proto = { path = "crates/autoport-proto" }
+rustix = { version = "1", features = ["event", "net", "process"] }
 thiserror = "2"
 
 [workspace.lints.rust]
