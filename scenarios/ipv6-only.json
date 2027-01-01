@@ -1,0 +1,14 @@
+{
+  "description": "A server that only listens on ::1 is reached through ::1.",
+  "settings": {
+    "ports": {
+      "first": 1024,
+      "last": 32767
+    },
+    "skip": [],
+    "map": {}
+  },
+  "steps": [
+    {"at_ms": 0, "do": {"type": "lines", "lines": ["autoport 1", "open 5173 v6 node", "ready"]}, "ports": {"5173": {"local": 5173, "address": "v6", "program": "node"}}, "reports": []}
+  ]
+}

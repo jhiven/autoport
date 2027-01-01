@@ -1,0 +1,23 @@
+{
+  "description": "Delays double up to 30 seconds and reset after a complete first list only.",
+  "settings": {
+    "ports": {
+      "first": 1024,
+      "last": 32767
+    },
+    "skip": [],
+    "map": {}
+  },
+  "steps": [
+    {"at_ms": 0, "do": {"type": "disconnect"}, "ports": {}, "reports": [{"type": "reconnect", "after_ms": 1000}]},
+    {"at_ms": 1000, "do": {"type": "disconnect"}, "ports": {}, "reports": [{"type": "reconnect", "after_ms": 2000}]},
+    {"at_ms": 3000, "do": {"type": "disconnect"}, "ports": {}, "reports": [{"type": "reconnect", "after_ms": 4000}]},
+    {"at_ms": 7000, "do": {"type": "disconnect"}, "ports": {}, "reports": [{"type": "reconnect", "after_ms": 8000}]},
+    {"at_ms": 15000, "do": {"type": "disconnect"}, "ports": {}, "reports": [{"type": "reconnect", "after_ms": 16000}]},
+    {"at_ms": 31000, "do": {"type": "disconnect"}, "ports": {}, "reports": [{"type": "reconnect", "after_ms": 30000}]},
+    {"at_ms": 61000, "do": {"type": "lines", "lines": ["autoport 1"]}, "ports": {}, "reports": []},
+    {"at_ms": 61100, "do": {"type": "disconnect"}, "ports": {}, "reports": [{"type": "reconnect", "after_ms": 30000}]},
+    {"at_ms": 91100, "do": {"type": "lines", "lines": ["autoport 1", "ready"]}, "ports": {}, "reports": []},
+    {"at_ms": 91200, "do": {"type": "disconnect"}, "ports": {}, "reports": [{"type": "reconnect", "after_ms": 1000}]}
+  ]
+}

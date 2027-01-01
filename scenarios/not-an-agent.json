@@ -1,0 +1,14 @@
+{
+  "description": "Text before the version line stops the client.",
+  "settings": {
+    "ports": {
+      "first": 1024,
+      "last": 32767
+    },
+    "skip": [],
+    "map": {}
+  },
+  "steps": [
+    {"at_ms": 0, "do": {"type": "lines", "lines": ["Welcome to Ubuntu", "autoport 1", "open 5173 v4 node"]}, "ports": {}, "reports": [{"type": "stop", "reason": "not_an_agent"}]}
+  ]
+}

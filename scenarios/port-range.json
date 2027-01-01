@@ -1,0 +1,14 @@
+{
+  "description": "Both ends of the range are included; ports outside it are ignored.",
+  "settings": {
+    "ports": {
+      "first": 1024,
+      "last": 32767
+    },
+    "skip": [],
+    "map": {}
+  },
+  "steps": [
+    {"at_ms": 0, "do": {"type": "lines", "lines": ["autoport 1", "open 1023 v4 node", "open 1024 v4 node", "open 32767 v4 node", "open 32768 v4 node", "ready"]}, "ports": {"1024": {"local": 1024, "address": "v4", "program": "node"}, "32767": {"local": 32767, "address": "v4", "program": "node"}}, "reports": []}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "description": "A repeated open updates the program and address and keeps the local port.",
+  "settings": {
+    "ports": {
+      "first": 1024,
+      "last": 32767
+    },
+    "skip": [],
+    "map": {}
+  },
+  "steps": [
+    {"at_ms": 0, "do": {"type": "lines", "lines": ["autoport 1", "open 5173 v4 node", "ready"]}, "ports": {"5173": {"local": 5173, "address": "v4", "program": "node"}}, "reports": []},
+    {"at_ms": 1000, "do": {"type": "lines", "lines": ["open 5173 v6 python3.12"]}, "ports": {"5173": {"local": 5173, "address": "v6", "program": "python3.12"}}, "reports": []}
+  ]
+}
