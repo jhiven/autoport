@@ -2,7 +2,7 @@
 
 use std::{
     fs::{File, TryLockError},
-    io,
+    io::{self, IsTerminal},
     path::PathBuf,
     sync::mpsc::RecvTimeoutError,
     thread,
@@ -172,7 +172,11 @@ impl Client<'_> {
             eprintln!("- {port}");
         }
         for port in status.ports.iter().filter(|port| !before.contains(port)) {
-            eprintln!("+ {port}");
+            if io::stderr().is_terminal() {
+                eprintln!("+ {port:#}");
+            } else {
+                eprintln!("+ {port}");
+            }
         }
         if let Err(error) = status::write(self.paths, &status) {
             eprintln!("Could not update the port list: {}", describe(&error));

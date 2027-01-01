@@ -59,7 +59,8 @@ You need a server that you can reach with `ssh <name>` without typing a password
 the arrow keys and press Enter. Clicking also works inside tmux. To select text with the mouse, hold
 Shift.
 
-`autoport list` prints them once:
+`autoport list` prints them once. Its addresses are links, which most terminals open with a click,
+Ctrl+click or Shift+click:
 
 ```console
 $ autoport list
@@ -71,6 +72,16 @@ PORT     PROGRAM              ADDRESS
 
 If another program on the laptop already uses a port, autoport adds 10000 to the number (then
 20000, then 30000) and tells you. Here, 8080 became 18080.
+
+### Clicking links inside tmux
+
+With `mouse on`, tmux receives the clicks. `autoport watch` works anyway. For links printed by
+`autoport list` and other programs, hold Shift, or add this to `~/.tmux.conf` to open them with a
+plain click (tmux 3.4 or newer):
+
+```tmux
+bind -n MouseDown1Pane if -F "#{m:http*,#{mouse_hyperlink}}" { run -b "xdg-open #{q:mouse_hyperlink}" } { select-pane -t = ; send -M }
+```
 
 ## Settings
 

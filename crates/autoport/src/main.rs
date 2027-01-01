@@ -10,7 +10,10 @@ mod ssh;
 mod status;
 mod watch;
 
-use std::process::ExitCode;
+use std::{
+    io::{self, IsTerminal},
+    process::ExitCode,
+};
 
 use clap::{Parser, Subcommand};
 
@@ -76,7 +79,11 @@ fn execute(command: &Command) -> Result<ExitCode, Box<dyn std::error::Error>> {
                 println!("autoport is not running. Start it with: autoport run");
                 return Ok(ExitCode::FAILURE);
             };
-            print!("{status}");
+            if io::stdout().is_terminal() {
+                print!("{status:#}");
+            } else {
+                print!("{status}");
+            }
         }
         Command::Watch => watch::run(&paths)?,
         Command::Install => {
