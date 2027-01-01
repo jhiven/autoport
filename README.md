@@ -116,3 +116,5 @@ The tests need OpenSSH, including its server (`sshd`). They start their own and 
 - [`scenarios`](scenarios): the expected behaviour, as test data
 
 `main` always passes the checks. Work happens on branches and is merged through pull requests.
+Every pull request also builds both programs; download them from its CI run. Pushing a tag such as
+`v0.1.0` publishes them as a release.
